@@ -1,0 +1,60 @@
+name: Sync Jira Ticket to Docs
+
+on:
+  repository_dispatch:
+    types: [jira_issue_in_progress]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  sync-jira-doc:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Create markdown file
+        env:
+          ISSUE_KEY: ${{ github.event.client_payload.issue_key }}
+          SUMMARY: ${{ github.event.client_payload.summary }}
+          STATUS: ${{ github.event.client_payload.status }}
+          URL: ${{ github.event.client_payload.url }}
+          DESCRIPTION: ${{ github.event.client_payload.description }}
+        run: |
+          mkdir -p changes
+
+          cat > "changes/${ISSUE_KEY}.md" <<EOF
+          # ${ISSUE_KEY}: ${SUMMARY}
+
+          ## Status
+          ${STATUS}
+
+          ## Jira Link
+          ${URL}
+
+          ## Description
+          ${DESCRIPTION}
+
+          ## Requirements
+
+          ## Acceptance Criteria
+
+          ## Notes for AI
+          EOF
+
+      - name: Create pull request
+        uses: peter-evans/create-pull-request@v6
+        with:
+          branch: docs/${{ github.event.client_payload.issue_key }}
+          delete-branch: true
+          title: "Docs: sync ${{ github.event.client_payload.issue_key }}"
+          commit-message: "Sync Jira ticket ${{ github.event.client_payload.issue_key }}"
+          body: |
+            Auto-generated documentation from Jira ticket.
+
+            Jira: ${{ github.event.client_payload.url }}
+          labels: |
+            documentation
+            jira-sync
